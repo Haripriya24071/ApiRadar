@@ -48,6 +48,33 @@ async def get_all_apis(db: AsyncSession = Depends(get_db)):
     res = await db.execute(stmt)
     return res.scalars().all()
 
+
+@router.post("", response_model=APICatalogResponse, status_code=status.HTTP_201_CREATED)
+async def create_custom_api(req: CustomAPICreateRequest, db: AsyncSession = Depends(get_db)):
+    base_slug = re.sub(r"[^a-z0-9]+", "-", req.name.strip().lower()).strip("-") or "custom-api"
+    slug = base_slug
+    idx = 2
+    while True:
+        existing = await db.execute(select(APICatalog).where(APICatalog.slug == slug))
+        if not existing.scalar_one_or_none():
+            break
+        slug = f"{base_slug}-{idx}"
+        idx += 1
+
+    api = APICatalog(
+        name=req.name.strip(),
+        slug=slug,
+        category=req.category.strip() or "custom",
+        changelog_url=req.changelog_url.strip() if req.changelog_url else None,
+        rss_feed_url=req.rss_feed_url.strip() if req.rss_feed_url else None,
+        github_repo=req.github_repo.strip() if req.github_repo else None,
+        openapi_spec_url=req.openapi_spec_url.strip() if req.openapi_spec_url else None,
+    )
+    db.add(api)
+    await db.commit()
+    await db.refresh(api)
+    return api
+
 @router.get("/search", response_model=List[APICatalogResponse])
 async def search_apis(q: str = Query(""), db: AsyncSession = Depends(get_db)):
     if not q.strip():
