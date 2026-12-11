@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore } from './store/authStore'
+import { useThemeStore } from './store/themeStore'
 
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -14,7 +15,9 @@ import MyStack from './pages/MyStack'
 import BrowseAPIs from './pages/BrowseAPIs'
 import APIDetail from './pages/APIDetail'
 import Settings from './pages/Settings'
+import ProfileOverview from './pages/ProfileOverview'
 import Toast from './components/ui/Toast'
+import ApiBrandCursor from './components/ui/ApiBrandCursor'
 
 const queryClient = new QueryClient({
   defaultOptions: {
