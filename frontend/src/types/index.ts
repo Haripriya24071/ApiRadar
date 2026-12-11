@@ -1,7 +1,51 @@
 export interface User {
   id: string
   email: string
+  email_digest_enabled?: boolean
+  weekly_summary_enabled?: boolean
   created_at?: string
+}
+
+export interface MonitoredEndpoint {
+  id: string
+  name: string
+  url: string
+  method: string
+  auth_header_name: string
+  auth_prefix: string
+  api_key_masked?: string | null
+  status: 'healthy' | 'warning' | 'broken' | 'pending' | string
+  last_status_code?: number | null
+  last_latency_ms?: number | null
+  last_error?: string | null
+  deprecation_header?: string | null
+  sunset_header?: string | null
+  rate_limit_limit?: number | null
+  rate_limit_remaining?: number | null
+  rate_limit_reset?: string | null
+  schema_fingerprint?: Record<string, string> | null
+  last_diff_summary?: string | null
+  last_checked_at?: string | null
+  created_at: string
+}
+
+export interface EndpointProbeResult {
+  status: 'healthy' | 'warning' | 'broken' | string
+  status_code?: number | null
+  latency_ms?: number | null
+  error?: string | null
+  deprecation_header?: string | null
+  sunset_header?: string | null
+  sunset_days?: number | null
+  rate_limit_limit?: number | null
+  rate_limit_remaining?: number | null
+  rate_limit_reset?: string | null
+  schema_fingerprint?: Record<string, string> | null
+  diff_summary?: string | null
+  breaking_changes: string[]
+  non_breaking_changes: string[]
+  api_key_masked?: string | null
+  checked_at: string
 }
 
 export interface APIBase {
