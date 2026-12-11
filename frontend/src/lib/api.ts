@@ -11,7 +11,7 @@ import {
   ParsedAPIMatch,
 } from '../types'
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -47,6 +47,10 @@ export const authAPI = {
     api.post('/api/auth/login', data).then((res) => res.data),
   logout: (): Promise<void> => api.post('/api/auth/logout').then((res) => res.data),
   me: (): Promise<User> => api.get('/api/auth/me').then((res) => res.data),
+  updatePreferences: (data: {
+    email_digest_enabled?: boolean
+    weekly_summary_enabled?: boolean
+  }): Promise<User> => api.patch('/api/auth/preferences', data).then((res) => res.data),
 }
 
 export const stacksAPI = {
