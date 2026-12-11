@@ -9,3 +9,5 @@ dist/
 *.sqlite
 *.sqlite3
 apiradar.db
+*.log
+logs/
