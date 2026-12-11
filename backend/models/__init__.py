@@ -9,6 +9,7 @@ from models.resolved_change import UserResolvedChange
 from models.changelog_snapshot import ChangelogSnapshot
 from models.oauth_identity import OAuthIdentity
 from models.login_device import LoginDevice
+from models.monitored_endpoint import MonitoredEndpoint
 
 __all__ = [
     "User",
@@ -23,4 +24,5 @@ __all__ = [
     "ChangelogSnapshot",
     "OAuthIdentity",
     "LoginDevice",
+    "MonitoredEndpoint",
 ]
