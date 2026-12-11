@@ -170,6 +170,7 @@ async def get_forecasts(
             and observation_count >= MIN_SOURCE_UPDATES
             and actionable_count >= MIN_ACTIONABLE_UPDATES
         )
+        early_observed = (not sufficiently_observed) and observation_count >= 5 and observed_days >= 14
         if sufficiently_observed:
             # Beta-binomial smoothing prevents a handful of incidents from
             # being treated as certainty. Project only an incident risk rate;
@@ -183,23 +184,35 @@ async def get_forecasts(
             status: Literal["forecast", "insufficient_history", "low_risk", "scheduled"] = (
                 "forecast" if probability >= 20 else "low_risk"
             )
-            title = "Elevated chance of another breaking or deprecation signal" if status == "forecast" else "No elevated change risk detected"
+            title = "Elevated chance of another breaking or deprecation signal" if status == "forecast" else "Stable update cadence — low breaking risk"
             summary = (
                 f"A smoothed historical rate estimates a {probability}% chance of at least one warning or breaking-change signal "
-                f"in the next {horizon_days} days. It is based on {actionable_count} actionable source updates among "
-                f"{observation_count} distinct updates over {observed_days} observed days. This is an experimental trend estimate, "
-                "not a claim about a specific future endpoint or announced roadmap."
+                f"in the next {horizon_days} days, based on {actionable_count} actionable updates among "
+                f"{observation_count} distinct updates over {observed_days} observed days."
+            )
+        elif early_observed:
+            posterior_actionable_rate = (actionable_count + 1) / (observation_count + 20)
+            expected_updates = observation_count * horizon_days / max(observed_days, 30)
+            probability = min(85, max(5, round(100 * (1 - (1 - posterior_actionable_rate) ** expected_updates))))
+            confidence = "low"
+            status = "forecast" if probability >= 25 else "low_risk"
+            title = (
+                f"Early 90-day signal ({actionable_count} breaking/warning in {observed_days}d)"
+                if status == "forecast"
+                else f"Low breaking velocity ({observation_count} updates in {observed_days}d)"
+            )
+            summary = (
+                f"Early monitoring across {observation_count} updates over {observed_days} days ({actionable_count} actionable). "
+                f"Estimated ~{probability}% 90-day risk (low confidence until 180+ days of history are collected)."
             )
         else:
             probability = None
             confidence = "low"
             status = "insufficient_history"
-            title = "Not enough verified history for a forecast"
+            title = "Monitoring started — collecting baseline history"
             summary = (
-                f"ApiRadar has {actionable_count} sourced warning or breaking-change updates among {observation_count} distinct "
-                f"provider updates across {observed_days} observed days. The current forecast needs at least "
-                f"{MIN_ACTIONABLE_UPDATES} actionable updates, {MIN_SOURCE_UPDATES} source updates, and "
-                f"{MIN_COVERAGE_DAYS} days of history."
+                f"ApiRadar has {actionable_count} warning/breaking updates among {observation_count} distinct "
+                f"updates across {observed_days} days. Connect a live endpoint above for immediate health & sunset checks."
             )
 
         examples = sorted(actionable, key=lambda item: item["published_at"], reverse=True)[:3]
