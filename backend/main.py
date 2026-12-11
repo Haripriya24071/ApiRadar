@@ -107,21 +107,31 @@ async def _normalize_existing_change_events():
     """Clean legacy scrape payloads and recheck auto-classified source severity."""
     async with SessionLocal() as db:
         result = await db.execute(select(ChangeEvent).where(
-            ChangeEvent.source.in_(["rss", "github_release"])
+            ChangeEvent.source.in_(["rss", "github_release", "openapi_diff"])
         ))
         for event in result.scalars().all():
             previous_title = event.title
             previous_summary = event.what_changed
             previous_migration = event.migration_summary
-            event.title = clean_source_text(event.title)[:500] or "Provider update"
-            event.what_changed = clean_source_text(event.what_changed)[:5000] or None
-            event.migration_summary = clean_source_text(event.migration_summary)[:5000] or None
-            if event.source == "rss":
-                event.title = improve_rss_title(event.title, event.what_changed or "")
-            event.severity = classify_change_severity(
-                "\n".join((event.title, event.what_changed or "", event.raw_content or "")),
-                event.severity,
-            )
+            if event.source == "openapi_diff" and "dictionary_item_" in (event.title or ""):
+                if "removed" in event.title:
+                    event.title = event.title.split(":")[0].replace("OpenAPI spec change detected in ", "") + ": Removed endpoint or schema field"
+                elif "added" in event.title:
+                    event.title = event.title.split(":")[0].replace("OpenAPI spec change detected in ", "") + ": Added endpoint or schema field"
+                else:
+                    event.title = event.title.split(":")[0].replace("OpenAPI spec change detected in ", "") + ": OpenAPI spec updated"
+                if event.what_changed and "at path:" in event.what_changed:
+                    event.what_changed = f"OpenAPI specification difference detected ({event.what_changed.split('at path:')[-1].strip()[:180]})."
+            else:
+                event.title = clean_source_text(event.title)[:500] or "Provider update"
+                event.what_changed = clean_source_text(event.what_changed)[:5000] or None
+                event.migration_summary = clean_source_text(event.migration_summary)[:5000] or None
+                if event.source == "rss":
+                    event.title = improve_rss_title(event.title, event.what_changed or "")
+                event.severity = classify_change_severity(
+                    "\n".join((event.title, event.what_changed or "", event.raw_content or "")),
+                    event.severity,
+                )
             if (event.title, event.what_changed, event.migration_summary) != (
                 previous_title, previous_summary, previous_migration
             ):
