@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
+import { AlertTriangle, X, ArrowRight } from 'lucide-react'
 import PageWrapper from '../components/layout/PageWrapper'
 import { useChanges } from '../hooks/useChanges'
-import { X } from 'lucide-react'
 
 export default function Dashboard() {
   const navigate = useNavigate()
@@ -11,54 +11,37 @@ export default function Dashboard() {
 
   const criticalItems = criticalChanges.data || []
   const count = criticalItems.length
-
-  // Extract unique API names from critical changes
   const affectedApis = Array.from(
-    new Set(
-      criticalItems
-        .map((item: any) => item.api?.name || item.api_name || 'API')
-        .filter(Boolean)
-    )
+    new Set(criticalItems.map((item: any) => item.api?.name || 'API').filter(Boolean))
   )
-
-  const apiNamesStr =
-    affectedApis.length > 0 ? affectedApis.join(', ') : 'STRIPE, OPENAI'
 
   const showBanner = count > 0 && !dismissedBanner
 
   return (
     <PageWrapper>
-      {/* CRITICAL ALERT BANNER */}
       {showBanner && (
-        <div className="w-full bg-[var(--red)] text-[var(--white)] px-6 py-2.5 flex items-center justify-between border-b border-[var(--border-dark)] font-['Space_Mono'] text-[11px] font-bold tracking-[0.1em] uppercase">
-          <div
-            onClick={() => navigate('/dashboard/feed?severity=CRITICAL')}
-            className="flex items-center gap-2 cursor-pointer hover:underline flex-1"
-            data-cursor="hover"
-          >
-            <span>⚑</span>
-            <span>
-              {count} CRITICAL CHANGE{count > 1 ? 'S' : ''} DETECTED — {apiNamesStr} — REVIEW NOW →
-            </span>
-          </div>
-
+        <div className="mb-6 rounded-2xl bg-red-50 border border-red-200 px-4 py-3 flex items-center justify-between gap-3 text-red-900">
           <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setDismissedBanner(true)
-            }}
-            className="p-1 hover:opacity-80 transition-opacity ml-4"
-            data-cursor="hover"
+            onClick={() => navigate('/dashboard/feed?severity=CRITICAL')}
+            className="flex items-center gap-2.5 text-left text-xs sm:text-sm font-medium hover:underline flex-1"
+          >
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>
+              <strong>{count} breaking change{count > 1 ? 's' : ''} detected</strong> ({affectedApis.join(', ')}) — Review now
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
+          <button
+            onClick={() => setDismissedBanner(true)}
+            className="p-1 rounded-lg hover:bg-red-100 text-red-700"
+            aria-label="Dismiss alert"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Main Dashboard Sub-routes Outlet */}
-      <div className="p-6 md:p-8">
-        <Outlet />
-      </div>
+      <Outlet />
     </PageWrapper>
   )
 }
