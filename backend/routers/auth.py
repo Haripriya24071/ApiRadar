@@ -38,6 +38,8 @@ class LoginRequest(BaseModel):
 class UserResponse(BaseModel):
     id: uuid.UUID
     email: EmailStr
+    email_digest_enabled: bool = True
+    weekly_summary_enabled: bool = True
     created_at: datetime
 
     class Config:
@@ -397,4 +399,25 @@ async def logout(response: Response):
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+class PreferencesUpdateRequest(BaseModel):
+    email_digest_enabled: bool | None = None
+    weekly_summary_enabled: bool | None = None
+
+
+@router.patch("/preferences", response_model=UserResponse)
+async def update_preferences(
+    req: PreferencesUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if req.email_digest_enabled is not None:
+        current_user.email_digest_enabled = req.email_digest_enabled
+    if req.weekly_summary_enabled is not None:
+        current_user.weekly_summary_enabled = req.weekly_summary_enabled
+    db.add(current_user)
+    await db.commit()
+    await db.refresh(current_user)
     return current_user
