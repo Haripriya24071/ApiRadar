@@ -140,16 +140,17 @@ async def diff_api_spec(api: APICatalog, db: AsyncSession) -> List[Dict[str, Any
             severity = classify_diff(change_type, path_str)
 
             affected = [path_str] if "paths" in path_str.lower() else []
+            readable_title, readable_summary = _humanize_diff(api.name, change_type, path_str, severity)
             change_dict = {
                 "api_id": api.id,
                 "source": "openapi_diff",
                 "severity": severity,
-                "title": f"OpenAPI spec change detected in {api.name}: {change_type}",
-                "what_changed": f"{change_type} at path: {path_str}",
+                "title": readable_title,
+                "what_changed": readable_summary,
                 "affected_endpoints": affected,
                 "deadline_date": None,
-                "migration_summary": "Review the OpenAPI spec diff and update your integration accordingly.",
-                "effort_estimate": None,
+                "migration_summary": "Review the affected endpoint or schema property and update your client before upgrading.",
+                "effort_estimate": "Medium" if severity == "CRITICAL" else "Low",
                 "raw_content": str(diff)[:500],
                 "published_at": now_utc,
             }
