@@ -1,121 +1,243 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, BarChart3, CalendarClock, CircleHelp, ExternalLink, Radar, ShieldAlert, Sparkles } from 'lucide-react'
-import { APIChangeForecast, forecastsAPI } from '../lib/api'
+import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, Activity } from 'lucide-react'
+import { APIChangeForecast, endpointsAPI, forecastsAPI } from '../lib/api'
+import { MonitoredEndpoint } from '../types'
 
-type Filter = 'ALL' | 'FORECASTS' | 'ANNOUNCED' | 'NEEDS HISTORY'
+type Filter = 'ALL' | 'FORECASTS' | 'ANNOUNCED' | 'LOW_SIGNAL'
 
 function formatDate(value?: string | null) {
-  if (!value) return 'DATE NOT SET'
-  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()
-}
-
-function ForecastCard({ item }: { item: APIChangeForecast }) {
-  const isScheduled = item.status === 'scheduled'
-  const hasForecast = item.status === 'forecast'
-  const confidence = item.confidence.toUpperCase()
-  return (
-    <article className={`forecast-result-card ${isScheduled ? 'forecast-result-scheduled' : ''} ${!hasForecast && !isScheduled ? 'forecast-result-empty' : ''}`}>
-      <div className="forecast-result-top">
-        <div className="forecast-provider-lockup">
-          {item.logo_url ? <img src={item.logo_url} alt="" onError={(event) => { event.currentTarget.style.display = 'none' }} /> : <span className="forecast-provider-mark">{item.api_name.slice(0, 1)}</span>}
-          <span>{item.api_name}</span>
-        </div>
-        <span className={`forecast-status-chip ${isScheduled ? 'status-announced' : hasForecast ? 'status-risk' : 'status-muted'}`}>
-          {isScheduled ? 'ANNOUNCED' : hasForecast ? 'TREND RISK' : item.status === 'low_risk' ? 'LOW SIGNAL' : 'NEEDS HISTORY'}
-        </span>
-      </div>
-
-      <div className="forecast-result-middle">
-        <div className={`forecast-probability ${isScheduled ? 'probability-scheduled' : ''} ${!hasForecast && !isScheduled ? 'probability-empty' : ''}`}>
-          <strong>{item.probability_percent == null ? '—' : `${item.probability_percent}%`}</strong>
-          <span>{isScheduled ? 'PUBLISHED DATE' : '90-DAY CHANCE'}</span>
-        </div>
-        <div className="forecast-result-copy">
-          <h2>{item.title}</h2>
-          <p>{item.summary}</p>
-        </div>
-      </div>
-
-      <div className="forecast-result-meta">
-        <span><CalendarClock size={14} /> {isScheduled ? `DUE ${formatDate(item.expected_by)}` : `THROUGH ${formatDate(item.expected_by)}`}</span>
-        <span><BarChart3 size={14} /> {isScheduled ? 'SOURCE-CONFIRMED' : `CONFIDENCE ${confidence}`}</span>
-        {!isScheduled && <span>{item.source_updates} SOURCED UPDATES · {item.actionable_updates} ACTIONABLE</span>}
-      </div>
-
-      {item.evidence.length > 0 && (
-        <div className="forecast-evidence-list">
-          <div className="forecast-evidence-label"><ShieldAlert size={13} /> EVIDENCE USED</div>
-          {item.evidence.map((evidence, index) => (
-            <a key={`${evidence.url}-${index}`} href={evidence.url} target="_blank" rel="noreferrer" className="forecast-evidence-link">
-              <span className={`forecast-evidence-severity severity-${evidence.severity.toLowerCase()}`}>{evidence.severity}</span>
-              <span>{evidence.title}</span><ExternalLink size={12} />
-            </a>
-          ))}
-        </div>
-      )}
-    </article>
-  )
+  if (!value) return '—'
+  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
 }
 
 export default function Forecast() {
+  const navigate = useNavigate()
   const [filter, setFilter] = useState<Filter>('ALL')
-  const forecastQuery = useQuery({
+
+  const forecastQuery = useQuery<APIChangeForecast[]>({
     queryKey: ['forecasts', 90],
     queryFn: () => forecastsAPI.list({ horizon_days: 90 }),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   })
+
+  const endpointsQuery = useQuery<MonitoredEndpoint[]>({
+    queryKey: ['monitored-endpoints-forecast'],
+    queryFn: () => endpointsAPI.list(),
+    staleTime: 60_000,
+  })
+
   const items = forecastQuery.data || []
-  const predicted = items.filter((item) => item.status === 'forecast')
-  const announced = items.filter((item) => item.status === 'scheduled')
-  const insufficient = items.filter((item) => item.status === 'insufficient_history' || item.status === 'low_risk')
-  const filters: Filter[] = ['ALL', 'FORECASTS', 'ANNOUNCED', 'NEEDS HISTORY']
-  const visible = items.filter((item) => {
-    if (filter === 'FORECASTS') return item.status === 'forecast'
-    if (filter === 'ANNOUNCED') return item.status === 'scheduled'
-    if (filter === 'NEEDS HISTORY') return item.status === 'insufficient_history' || item.status === 'low_risk'
+  const endpoints = endpointsQuery.data || []
+
+  const predicted = items.filter((i) => i.status === 'forecast')
+  const announced = items.filter((i) => i.status === 'scheduled')
+  const lowSignal = items.filter((i) => i.status === 'low_risk' || i.status === 'insufficient_history')
+
+  const visible = items.filter((i) => {
+    if (filter === 'FORECASTS') return i.status === 'forecast'
+    if (filter === 'ANNOUNCED') return i.status === 'scheduled'
+    if (filter === 'LOW_SIGNAL') return i.status === 'low_risk' || i.status === 'insufficient_history'
     return true
   })
 
   return (
-    <div className="forecast-page">
-      <section className="forecast-page-hero">
-        <div className="forecast-page-heading">
-          <div className="editorial-label mb-3">00_2 // EXPERIMENTAL SIGNAL MODEL</div>
-          <h1>90-Day<br /><span>Outlook</span></h1>
-          <p>See where the history points. Every estimate links back to the provider updates that informed it.</p>
+    <div className="space-y-8 pb-12">
+      {/* Header */}
+      <div>
+        <p className="text-xs font-mono uppercase tracking-wider text-gray-500">90-Day Outlook</p>
+        <h1 className="text-3xl font-bold text-[#111111] mt-1">Next 3 Months: What’s Ahead</h1>
+        <p className="text-sm text-gray-600 mt-1 max-w-2xl">
+          Combines announced provider deprecation dates, live endpoint Sunset &amp; rate-limit checks, and historical breaking-change cadence over the next 90 days.
+        </p>
+      </div>
+
+      {/* Summary Metrics */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-white border border-gray-200 rounded-2xl p-4">
+          <div className="text-xs text-gray-500">Elevated Risk Signals</div>
+          <div className="text-2xl font-bold text-[#111111] mt-1">{predicted.length}</div>
         </div>
-        <div className="forecast-page-orbit" aria-hidden="true"><span /><Radar size={54} strokeWidth={1.2} /></div>
-        <div className="forecast-page-range"><span>FORECAST WINDOW</span><b>NOW <i /> + 90 DAYS</b></div>
-      </section>
+        <div className="bg-white border border-gray-200 rounded-2xl p-4">
+          <div className="text-xs text-gray-500">Announced Deadlines</div>
+          <div className="text-2xl font-bold text-[#111111] mt-1">{announced.length}</div>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-2xl p-4">
+          <div className="text-xs text-gray-500">Live Endpoints Watched</div>
+          <div className="text-2xl font-bold text-[#111111] mt-1">{endpoints.length}</div>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-2xl p-4">
+          <div className="text-xs text-gray-500">Horizon</div>
+          <div className="text-2xl font-bold text-[#111111] mt-1">90 Days</div>
+        </div>
+      </div>
 
-      <section className="forecast-method-panel">
-        <div className="forecast-method-icon"><Sparkles size={19} /></div>
-        <div><h2>What this forecast means</h2><p>ApiRadar estimates the chance of at least one warning or breaking-change signal based on each provider’s sourced history. It does not claim to know an unpublished endpoint change. Confirmed future dates appear separately as provider-announced changes.</p></div>
-        <div className="forecast-method-label"><CircleHelp size={14} /> EXPERIMENTAL<br />HISTORY-BASED ESTIMATE</div>
-      </section>
-
-      <section className="forecast-summary-row">
-        <div><span>RISK SIGNALS</span><b>{forecastQuery.isLoading ? '—' : predicted.length.toString().padStart(2, '0')}</b></div>
-        <div><span>ANNOUNCED DATES</span><b>{forecastQuery.isLoading ? '—' : announced.length.toString().padStart(2, '0')}</b></div>
-        <div><span>NEEDS MORE HISTORY</span><b>{forecastQuery.isLoading ? '—' : insufficient.length.toString().padStart(2, '0')}</b></div>
-      </section>
-
-      <nav className="forecast-filter-row" aria-label="Filter forecast results">
-        <div>{filters.map((item) => <button key={item} onClick={() => setFilter(item)} className={filter === item ? 'active' : ''}>{item}</button>)}</div>
-        <span><Radar size={13} /> {forecastQuery.isLoading ? 'UPDATING SIGNALS' : `COVERING ${items.length} CATALOG APIS`}</span>
-      </nav>
-
-      {forecastQuery.isLoading && <div className="forecast-empty-state">READING PROVIDER HISTORY…</div>}
-      {forecastQuery.isError && <div className="forecast-empty-state forecast-error-state">Could not load forecast data. Check that the ApiRadar backend is running, then refresh.</div>}
-      {!forecastQuery.isLoading && !forecastQuery.isError && visible.length === 0 && (
-        <div className="forecast-empty-state">Nothing in this forecast filter yet. Choose ALL to see every provider’s current history status.</div>
+      {/* Live Endpoints 90-Day Health & Usage Runway */}
+      {endpoints.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-[#111111] flex items-center gap-2">
+              <Activity className="w-4 h-4" /> Your Live Endpoints — Usage &amp; Sunset Outlook
+            </h2>
+            <button
+              onClick={() => navigate('/dashboard/stack')}
+              className="text-xs font-medium text-gray-600 hover:text-[#111111]"
+            >
+              Manage endpoints →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {endpoints.map((ep) => (
+              <div key={ep.id} className="bg-white border border-gray-200 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-[#111111]">{ep.name}</span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
+                      ep.status === 'healthy'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : ep.status === 'warning'
+                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                        : 'bg-red-50 text-red-700 border border-red-200'
+                    }`}
+                  >
+                    {ep.status}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-600">{ep.last_diff_summary || 'Healthy'}</p>
+                {ep.sunset_header && (
+                  <div className="text-xs font-medium text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg">
+                    Sunset header: {ep.sunset_header}
+                  </div>
+                )}
+                {ep.rate_limit_limit != null && ep.rate_limit_remaining != null && (
+                  <div className="text-xs font-mono text-gray-500">
+                    Quota: {ep.rate_limit_remaining} / {ep.rate_limit_limit} remaining
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       )}
-      {!forecastQuery.isLoading && !forecastQuery.isError && (
-        <div className="forecast-results-grid">{visible.map((item) => <ForecastCard key={item.id} item={item} />)}</div>
-      )}
 
-      <section className="forecast-caveat"><span>MODEL NOTE / 01</span><p>Forecasts are early, historical-rate estimates, not calibrated promises. A provider can change plans at any time. Low-data APIs are marked instead of guessed. ApiRadar will need more verified history and forecast-vs-outcome tracking before this can be described as a reliable three-month prediction.</p><a href="/dashboard/feed">SEE CONFIRMED CHANGES <ArrowUpRight size={14} /></a></section>
+      {/* Filter Pills */}
+      <div className="flex flex-wrap gap-1.5">
+        {(
+          [
+            { key: 'ALL', label: `All (${items.length})` },
+            { key: 'FORECASTS', label: `Risk Signals (${predicted.length})` },
+            { key: 'ANNOUNCED', label: `Announced Dates (${announced.length})` },
+            { key: 'LOW_SIGNAL', label: `Stable / Baseline (${lowSignal.length})` },
+          ] as { key: Filter; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setFilter(tab.key)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
+              filter === tab.key
+                ? 'bg-[#111111] text-white'
+                : 'bg-white border border-gray-200 text-gray-600 hover:text-[#111111]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Forecast Cards */}
+      {forecastQuery.isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="bg-white border border-gray-200 rounded-2xl p-5 h-40 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {visible.map((item) => {
+            const isScheduled = item.status === 'scheduled'
+            const isRisk = item.status === 'forecast'
+            return (
+              <article
+                key={item.id}
+                className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      onClick={() => navigate(`/dashboard/apis/${item.api_slug}`)}
+                      className="text-sm font-semibold text-[#111111] hover:underline"
+                    >
+                      {item.api_name}
+                    </button>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
+                        isScheduled
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : isRisk
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : 'bg-gray-100 text-gray-600 border border-gray-200'
+                      }`}
+                    >
+                      {isScheduled ? (
+                        <>
+                          <CalendarClock className="w-3 h-3" /> Announced
+                        </>
+                      ) : isRisk ? (
+                        <>
+                          <AlertTriangle className="w-3 h-3" /> {item.probability_percent}% Risk
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-3 h-3" />{' '}
+                          {item.probability_percent != null ? `${item.probability_percent}% Low Risk` : 'Baseline'}
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-base font-semibold text-[#111111]">{item.title}</h3>
+                    <p className="text-xs text-gray-600 mt-1 leading-relaxed">{item.summary}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-3 border-t border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-gray-500">
+                    <span>
+                      {isScheduled ? `Due ${formatDate(item.expected_by)}` : `Through ${formatDate(item.expected_by)}`}
+                    </span>
+                    <span>
+                      {item.source_updates} updates · {item.confidence} confidence
+                    </span>
+                  </div>
+
+                  {item.evidence.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      {item.evidence.slice(0, 2).map((ev, idx) => (
+                        <a
+                          key={idx}
+                          href={ev.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center justify-between gap-2 text-xs text-gray-700 hover:text-[#111111] bg-gray-50 px-2.5 py-1.5 rounded-lg"
+                        >
+                          <span className="truncate">{ev.title}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0 text-gray-400" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
