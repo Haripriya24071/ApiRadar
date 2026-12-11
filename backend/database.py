@@ -29,3 +29,10 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if database_url.startswith("sqlite"):
+            res = await conn.exec_driver_sql("PRAGMA table_info(users)")
+            cols = {row[1] for row in res.fetchall()}
+            if "email_digest_enabled" not in cols:
+                await conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email_digest_enabled BOOLEAN NOT NULL DEFAULT 1")
+            if "weekly_summary_enabled" not in cols:
+                await conn.exec_driver_sql("ALTER TABLE users ADD COLUMN weekly_summary_enabled BOOLEAN NOT NULL DEFAULT 1")
