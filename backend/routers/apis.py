@@ -15,6 +15,15 @@ from routers.changes import ChangeEventResponse
 
 router = APIRouter(prefix="/apis", tags=["apis"])
 
+
+class CustomAPICreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    category: str = Field(default="custom", max_length=100)
+    changelog_url: Optional[str] = Field(default=None, max_length=1024)
+    rss_feed_url: Optional[str] = Field(default=None, max_length=1024)
+    github_repo: Optional[str] = Field(default=None, max_length=255)
+    openapi_spec_url: Optional[str] = Field(default=None, max_length=1024)
+
 class APICatalogResponse(BaseModel):
     id: uuid.UUID
     name: str
