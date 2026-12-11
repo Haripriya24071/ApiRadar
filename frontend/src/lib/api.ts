@@ -86,10 +86,61 @@ export const changesAPI = {
 
 export const apisAPI = {
   list: (): Promise<APICatalog[]> => api.get('/api/apis').then((res) => res.data),
+  create: (data: {
+    name: string
+    category?: string
+    changelog_url?: string
+    rss_feed_url?: string
+    github_repo?: string
+    openapi_spec_url?: string
+  }): Promise<APICatalog> => api.post('/api/apis', data).then((res) => res.data),
   search: (q: string): Promise<APICatalog[]> =>
     api.get('/api/apis/search', { params: { q } }).then((res) => res.data),
   getBySlug: (slug: string): Promise<APIDetailResponse> =>
     api.get(`/api/apis/${slug}`).then((res) => res.data),
+}
+
+export function getGuestSessionId(): string {
+  const key = 'apiradar_guest_session_id'
+  let id = localStorage.getItem(key)
+  if (!id) {
+    id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `guest-${Date.now()}`
+    localStorage.setItem(key, id)
+  }
+  return id
+}
+
+export const endpointsAPI = {
+  probePreview: (data: {
+    url: string
+    method?: string
+    auth_header_name?: string
+    auth_prefix?: string
+    api_key?: string
+  }) => api.post('/api/endpoints/probe-preview', data).then((res) => res.data),
+  list: () =>
+    api
+      .get('/api/endpoints', { headers: { 'X-Guest-Id': getGuestSessionId() } })
+      .then((res) => res.data),
+  create: (data: {
+    name: string
+    url: string
+    method?: string
+    auth_header_name?: string
+    auth_prefix?: string
+    api_key?: string
+  }) =>
+    api
+      .post('/api/endpoints', data, { headers: { 'X-Guest-Id': getGuestSessionId() } })
+      .then((res) => res.data),
+  probe: (id: string) =>
+    api
+      .post(`/api/endpoints/${id}/probe`, {}, { headers: { 'X-Guest-Id': getGuestSessionId() } })
+      .then((res) => res.data),
+  remove: (id: string) =>
+    api
+      .delete(`/api/endpoints/${id}`, { headers: { 'X-Guest-Id': getGuestSessionId() } })
+      .then((res) => res.data),
 }
 
 export const notificationsAPI = {
