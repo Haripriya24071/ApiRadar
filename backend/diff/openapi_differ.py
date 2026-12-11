@@ -46,6 +46,48 @@ def classify_diff(change_type: str, path: str) -> str:
         return "INFO"
     return "INFO"
 
+def _extract_readable_target(path_str: str) -> str:
+    import re
+    parts = re.findall(r"\['([^']+)'\]", path_str)
+    if parts:
+        # Join up to 3 meaningful segments (e.g. paths -> /v1/charges -> get)
+        meaningful = [p for p in parts if p not in {"paths", "components", "schemas", "properties"}]
+        if meaningful:
+            return " › ".join(meaningful[:3])
+        return " › ".join(parts[:3])
+    return path_str[:120]
+
+
+def _humanize_diff(api_name: str, change_type: str, path_str: str, severity: str) -> tuple[str, str]:
+    target = _extract_readable_target(path_str)
+    path_lower = path_str.lower()
+    if change_type in {"dictionary_item_removed", "set_item_removed"}:
+        if "paths" in path_lower:
+            title = f"{api_name}: Removed endpoint or field ({target})"
+        elif "required" in path_lower:
+            title = f"{api_name}: Removed required parameter ({target})"
+        else:
+            title = f"{api_name}: Removed schema property ({target})"
+        summary = f"Removed from OpenAPI spec at {target}. Verify your integration does not depend on this."
+    elif change_type in {"dictionary_item_added", "set_item_added"}:
+        if "required" in path_lower:
+            title = f"{api_name}: New required parameter ({target})"
+            summary = f"A new required field was added at {target}, which may break existing requests."
+        else:
+            title = f"{api_name}: Added endpoint or field ({target})"
+            summary = f"New addition detected in OpenAPI spec at {target}."
+    elif change_type == "type_changes":
+        title = f"{api_name}: Schema type changed ({target})"
+        summary = f"Data type changed at {target}. Check serialization/deserialization logic."
+    elif change_type == "values_changed" and "deprecated" in path_lower:
+        title = f"{api_name}: Deprecation flag updated ({target})"
+        summary = f"Deprecation status changed at {target}."
+    else:
+        title = f"{api_name}: OpenAPI spec updated ({target})"
+        summary = f"Specification change ({change_type}) at {target}."
+    return title[:500], summary
+
+
 async def diff_api_spec(api: APICatalog, db: AsyncSession) -> List[Dict[str, Any]]:
     if not api.openapi_spec_url:
         return []
