@@ -1,117 +1,119 @@
-import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { useToast } from '../store/toastStore'
-import { getErrorMessage } from '../lib/api'
-import OAuthButtons from '../components/auth/OAuthButtons'
+import { authAPI, getErrorMessage } from '../lib/api'
+import BrandMark from '../components/ui/BrandMark'
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(() => {
-    const code = new URLSearchParams(window.location.search).get('auth_error')
-    if (!code) return null
-    const messages: Record<string, string> = {
-      google_not_configured: 'Google sign-in is not configured yet.',
-      github_not_configured: 'GitHub sign-in is not configured yet.',
-      google_cancelled: 'Google sign-in was cancelled.',
-      github_cancelled: 'GitHub sign-in was cancelled.',
-      oauth_state_invalid: 'That sign-in attempt expired. Please try again.',
-    }
-    return messages[code] || 'Sign-in could not be completed. Please try again.'
-  })
-  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [oauthProviders, setOauthProviders] = useState({ google: false, github: false })
 
   const { login } = useAuth()
-  const toast = useToast()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  useEffect(() => {
+    const authError = searchParams.get('auth_error')
+    if (authError) setError('Sign-in could not be completed. Please try again.')
+    authAPI.providers().then(setOauthProviders).catch(() => {})
+  }, [searchParams])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    setLoading(true)
-
+    setIsLoading(true)
     try {
       await login(email, password)
-      toast.success('Welcome back!')
-      navigate('/dashboard/feed')
+      navigate('/dashboard/stack')
     } catch (err: any) {
-      const msg = getErrorMessage(err)
-      setError(msg)
-      toast.error(msg)
+      setError(getErrorMessage(err))
     } finally {
-      setLoading(false)
+      setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--black)] text-[var(--cream)] px-4 font-['Space_Grotesk']">
-      <div className="max-w-md w-full bg-[var(--dim)] border border-[var(--border-dark)] p-8 md:p-10 shadow-2xl relative">
-        <div className="editorial-label mb-4 text-center">00_0 // AUTHENTICATION</div>
-        <h2 className="text-3xl font-bold text-center text-[var(--cream)] tracking-tight mb-2">
-          Welcome Back
-        </h2>
-        <p className="text-xs font-['Space_Mono'] text-[var(--muted-light)] text-center mb-8 uppercase tracking-widest">
-          Sign in to your ApiRadar terminal
-        </p>
+    <div className="min-h-screen bg-[#F7F7F8] text-[#111111] flex flex-col items-center justify-center px-4">
+      <div className="w-full max-w-sm bg-white border border-gray-200 rounded-2xl p-7 shadow-xs space-y-6">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2">
+            <BrandMark size={22} />
+            <span className="font-semibold text-sm">ApiRadar</span>
+          </Link>
+          <Link to="/dashboard/stack" className="text-xs text-gray-500 hover:text-[#111111]">
+            Continue as guest →
+          </Link>
+        </div>
+
+        <div>
+          <h1 className="text-xl font-bold">Sign in</h1>
+          <p className="text-xs text-gray-500 mt-1">Sync your watchlist and email digest preferences.</p>
+        </div>
 
         {error && (
-          <div className="mb-6 p-3 bg-[var(--black)] border border-[var(--critical)] text-[var(--critical)] text-xs font-['Space_Mono'] uppercase tracking-wider text-center">
-            {error}
-          </div>
+          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-[11px] font-['Space_Mono'] uppercase tracking-wider text-[var(--muted-light)] mb-2">
-              Email Address
-            </label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">Email</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 bg-[var(--black)] border border-[var(--border-dark)] text-[var(--cream)] placeholder-[var(--muted-dark)] font-['Space_Mono'] text-xs focus:outline-none focus:border-[var(--cream)] transition"
-              placeholder="you@domain.com"
-              data-cursor="text"
+              placeholder="you@company.com"
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400"
             />
           </div>
-
           <div>
-            <label className="block text-[11px] font-['Space_Mono'] uppercase tracking-wider text-[var(--muted-light)] mb-2">
-              Password
-            </label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">Password</label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 bg-[var(--black)] border border-[var(--border-dark)] text-[var(--cream)] placeholder-[var(--muted-dark)] font-['Space_Mono'] text-xs focus:outline-none focus:border-[var(--cream)] transition"
               placeholder="••••••••"
-              data-cursor="text"
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-gray-400"
             />
           </div>
-
           <button
             type="submit"
-            disabled={loading}
-            className="w-full py-3.5 bg-[var(--cream)] hover:bg-[var(--red)] text-[var(--black)] hover:text-[var(--white)] font-['Space_Mono'] text-xs font-bold uppercase tracking-widest transition disabled:opacity-50 flex items-center justify-center mt-2"
-            data-cursor="hover"
+            disabled={isLoading}
+            className="w-full py-2.5 rounded-full bg-[#111111] text-white text-xs font-medium hover:bg-black transition disabled:opacity-50"
           >
-            {loading ? 'AUTHENTICATING...' : 'SIGN IN →'}
+            {isLoading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
-        <OAuthButtons />
+        {(oauthProviders.google || oauthProviders.github) && (
+          <div className="space-y-2 pt-2 border-t border-gray-100">
+            {oauthProviders.google && (
+              <a
+                href={`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/auth/google`}
+                className="block w-full py-2 rounded-full border border-gray-200 text-center text-xs font-medium hover:bg-gray-50"
+              >
+                Continue with Google
+              </a>
+            )}
+            {oauthProviders.github && (
+              <a
+                href={`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/auth/github`}
+                className="block w-full py-2 rounded-full border border-gray-200 text-center text-xs font-medium hover:bg-gray-50"
+              >
+                Continue with GitHub
+              </a>
+            )}
+          </div>
+        )}
 
-        <p className="mt-8 text-center text-xs font-['Space_Mono'] text-[var(--muted-light)]">
-          DON'T HAVE AN ACCOUNT?{' '}
-          <Link
-            to="/register"
-            className="text-[var(--gold)] hover:underline font-bold"
-            data-cursor="hover"
-          >
-            REGISTER HERE
+        <p className="text-center text-xs text-gray-500">
+          Need an account?{' '}
+          <Link to="/register" className="text-[#111111] font-medium hover:underline">
+            Create one
           </Link>
         </p>
       </div>
