@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+echo "==> [pre-push] Running Backend CLI tests..."
+PYTHON_BIN="./backend/.venv/Scripts/python.exe"
+if [ ! -f "$PYTHON_BIN" ]; then
+  PYTHON_BIN="python"
+fi
+
+(cd backend && "../$PYTHON_BIN" -m unittest discover -s tests -v) || (cd backend && python -m unittest discover -s tests -v)
+
+echo "==> [pre-push] Running Frontend typecheck & Vitest..."
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+
+echo "==> [pre-push] All checks passed! Proceeding with push."
