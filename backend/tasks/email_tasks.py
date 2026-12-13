@@ -155,13 +155,60 @@ async def _async_send_daily_digests():
             if not changes:
                 continue
 
-            # Build HTML digest email & send via Resend API
             email_html = build_digest_email(user.email, changes)
-            sent = send_email_via_resend(user.email, "🛰️ ApiRadar Daily Digest", email_html)
+            sent = await send_email(
+                user.email,
+                "[ApiRadar] Daily Breaking-Change & Deprecation Digest",
+                "You have new API changes in your ApiRadar watchlist. Open ApiRadar to review them.",
+                email_html,
+                noreply=True,
+            )
             if sent:
                 emails_sent += 1
 
     return {"status": "ok", "emails_sent": emails_sent}
+
+
+async def _async_send_monthly_checkins():
+    emails_sent = 0
+    async with SessionLocal() as db:
+        res_users = await db.execute(select(User))
+        users = res_users.scalars().all()
+
+        for user in users:
+            if not getattr(user, "weekly_summary_enabled", True):
+                continue
+
+            stmt_watched = (
+                select(WatchedAPI)
+                .join(StackProfile, WatchedAPI.profile_id == StackProfile.id)
+                .where(StackProfile.user_id == user.id)
+                .options(selectinload(WatchedAPI.api))
+            )
+            watched_rows = (await db.execute(stmt_watched)).scalars().all()
+            provider_names = [w.api.name for w in watched_rows if getattr(w, "api", None)]
+
+            ep_rows = (
+                await db.execute(select(MonitoredEndpoint).where(MonitoredEndpoint.user_id == user.id))
+            ).scalars().all()
+            endpoint_rows = [
+                {
+                    "name": ep.name,
+                    "status": ep.status,
+                    "summary": ep.last_diff_summary or ep.last_error or "Healthy",
+                }
+                for ep in ep_rows
+            ]
+
+            if not provider_names and not endpoint_rows:
+                continue
+
+            sent = await send_monthly_checkin_email(user.email, provider_names, endpoint_rows)
+            if sent:
+                emails_sent += 1
+
+    return {"status": "ok", "emails_sent": emails_sent}
+
 
 @celery_app.task
 def send_daily_digests():
@@ -170,4 +217,14 @@ def send_daily_digests():
         return asyncio.run(_async_send_daily_digests())
     except Exception as e:
         print(f"Error in send_daily_digests task: {e}")
+        return {"status": "error", "message": str(e)}
+
+
+@celery_app.task
+def send_monthly_checkins():
+    print("Monthly API check-in task triggered")
+    try:
+        return asyncio.run(_async_send_monthly_checkins())
+    except Exception as e:
+        print(f"Error in send_monthly_checkins task: {e}")
         return {"status": "error", "message": str(e)}
