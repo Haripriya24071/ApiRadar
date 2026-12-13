@@ -32,5 +32,9 @@ celery_app.conf.update(
             "task": "tasks.email_tasks.send_daily_digests",
             "schedule": crontab(hour=8, minute=0),
         },
+        "send-monthly-checkins": {
+            "task": "tasks.email_tasks.send_monthly_checkins",
+            "schedule": crontab(day_of_month=1, hour=9, minute=0),
+        },
     },
 )
