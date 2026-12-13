@@ -14,6 +14,9 @@ _TMP_DIR = tempfile.mkdtemp(prefix="apiradar_test_")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{Path(_TMP_DIR, 'test.db').as_posix()}"
 os.environ["INLINE_MONITORING_ENABLED"] = "false"
 os.environ["APP_ENV"] = "test"
+os.environ["SMTP_USER"] = ""
+os.environ["SMTP_PASSWORD"] = ""
+os.environ["RESEND_API_KEY"] = ""
 
 import httpx  # noqa: E402
 from database import init_db  # noqa: E402
