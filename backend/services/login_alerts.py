@@ -3,7 +3,6 @@ import hmac
 from datetime import datetime, timezone
 from html import escape
 
-import httpx
 from fastapi import Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import settings
 from models.login_device import LoginDevice
 from models.user import User
+from services.mailer import send_email
 
 
 DEVICE_COOKIE = "apiradar_device"
@@ -55,34 +55,74 @@ async def register_login_device(user: User, request: Request, response: Response
 
 
 async def send_new_device_alert(email: str, user_agent: str) -> bool:
-    if not settings.RESEND_API_KEY or not settings.EMAIL_FROM:
-        print("[Login Alert] Resend API key or verified sender is not configured; skipping new-device email.")
-        return False
+    browser = escape((user_agent or "Unknown browser")[:180])
+    base_url = settings.FRONTEND_BASE_URL.rstrip("/")
+    watchlist_url = f"{base_url}/dashboard/stack"
+    outlook_url = f"{base_url}/dashboard/forecast"
+    subject = "Your APIs change while you sleep — ApiRadar is ready"
 
-    browser = escape((user_agent or "Unknown browser")[:300])
-    html = (
-        "<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#202124'>"
-        "<h2>New sign-in to ApiRadar</h2>"
-        f"<p>Your ApiRadar account was signed in from a new browser or device: <b>{browser}</b>.</p>"
-        "<p>If this was you, no action is needed. If you do not recognize this sign-in, "
-        "change your password and review the accounts connected to ApiRadar.</p>"
-        "</div>"
+    text_body = (
+        "You're signed in to ApiRadar!\n\n"
+        "Every week, third-party APIs silently deprecate endpoints, shift JSON schemas, and tighten rate limits.\n"
+        "Here are 3 quick things waiting for you inside:\n"
+        "  1. Run a 3-second Live Endpoint Check (paste any URL + API key to inspect Sunset headers & quota burn)\n"
+        "  2. Peek at your 90-Day Risk Outlook (see which providers are trending toward breaking changes)\n"
+        "  3. Watch 14+ providers or add your own custom API in one click\n\n"
+        f"Put your first API on watch: {watchlist_url}\n"
+        f"Check the 90-Day Outlook: {outlook_url}\n\n"
+        f"Signed in from: {user_agent or 'Unknown browser'}\n"
+        "This is an automated no-reply email. If you did not sign in, please update your password immediately."
     )
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
-                json={
-                    "from": settings.EMAIL_FROM,
-                    "to": [email],
-                    "subject": "New sign-in to ApiRadar",
-                    "html": html,
-                },
-            )
-            response.raise_for_status()
-        return True
-    except Exception as exc:
-        # Mail delivery must never make an otherwise valid sign-in fail.
-        print(f"[Login Alert] Could not send new-device alert: {type(exc).__name__}")
-        return False
+
+    html = f"""
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#F7F7F8;padding:32px 16px;color:#111111;">
+      <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:34px;">
+        <div style="display:inline-block;padding:4px 12px;border-radius:9999px;background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">
+          ● Radar Online · Sign-In Confirmed
+        </div>
+
+        <h1 style="margin:16px 0 10px;font-size:24px;line-height:1.25;letter-spacing:-0.02em;color:#111111;">
+          Don’t let a silent deprecation break your Friday deploy.
+        </h1>
+
+        <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#52525B;">
+          You’re signed in to <strong>ApiRadar</strong>. While you build, upstream APIs are constantly shipping new schemas,
+          tightening rate limits, and scheduling sunsets. Step inside and see what’s moving right now:
+        </p>
+
+        <div style="background:#FAFAFA;border:1px solid #E5E7EB;border-radius:14px;padding:18px 20px;margin-bottom:24px;">
+          <div style="font-size:12px;font-weight:700;color:#111111;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em;">
+            3 things you can try in 30 seconds
+          </div>
+          <div style="font-size:13px;line-height:1.6;color:#3F3F46;margin-bottom:8px;">
+            <strong style="color:#111111;">01 · Live Endpoint &amp; Key Probe</strong> — Drop in any URL + API key to inspect HTTP health, rate-limit runway, and RFC 8594 Sunset headers.
+          </div>
+          <div style="font-size:13px;line-height:1.6;color:#3F3F46;margin-bottom:8px;">
+            <strong style="color:#111111;">02 · 90-Day Breaking Outlook</strong> — Spot providers with high change velocity and upcoming deadlines 3 months ahead.
+          </div>
+          <div style="font-size:13px;line-height:1.6;color:#3F3F46;">
+            <strong style="color:#111111;">03 · Watch Your Stack</strong> — Follow Stripe, OpenAI, GitHub, Twilio, Supabase, Gemini, or register your own custom API.
+          </div>
+        </div>
+
+        <div style="margin:24px 0;">
+          <a href="{watchlist_url}" style="display:inline-block;background:#111111;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:13px 26px;border-radius:9999px;">
+            Put Your First API on Watch &rarr;
+          </a>
+          <a href="{outlook_url}" style="display:inline-block;margin-left:10px;background:#FFFFFF;color:#111111;border:1px solid #D4D4D8;text-decoration:none;font-size:13px;font-weight:600;padding:12px 20px;border-radius:9999px;">
+            Explore 90-Day Outlook
+          </a>
+        </div>
+
+        <div style="margin-top:26px;padding-top:16px;border-top:1px solid #E5E7EB;font-size:12px;color:#71717A;line-height:1.55;">
+          <div><strong>Signed in from:</strong> {browser}</div>
+          <div style="margin-top:6px;">
+            Please do not reply to this email — this mailbox (<em>apiradar.watch</em>) is an automated no-reply address.
+            If this sign-in wasn’t you, change your password right away.
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    return await send_email(email, subject, text_body, html, noreply=False)
