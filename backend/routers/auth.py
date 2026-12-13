@@ -380,9 +380,8 @@ async def login(
         )
     token = create_access_token(data={"sub": str(user.id), "email": user.email})
     _set_session_cookie(response, token)
-    is_new_device = await register_login_device(user, request, response, db)
-    if is_new_device:
-        background_tasks.add_task(send_new_device_alert, user.email, request.headers.get("user-agent", ""))
+    await register_login_device(user, request, response, db)
+    background_tasks.add_task(send_new_device_alert, user.email, request.headers.get("user-agent", ""))
     return SessionResponse(user=UserResponse.model_validate(user))
 
 
