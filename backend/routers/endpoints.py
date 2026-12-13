@@ -149,12 +149,22 @@ async def create_monitored_endpoint(
     db.add(ep)
     await db.commit()
     await db.refresh(ep)
+    if current_user and ep.status in {"broken", "warning"}:
+        background_tasks.add_task(
+            send_immediate_endpoint_alert,
+            current_user.email,
+            ep.name,
+            ep.url,
+            ep.status,
+            ep.last_diff_summary or ep.last_error or "Issue detected",
+        )
     return ep
 
 
 @router.post("/{endpoint_id}/probe", response_model=EndpointResponse)
 async def reprobe_monitored_endpoint(
     endpoint_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     guest_id: Optional[str] = Query(None),
     x_guest_id: Optional[str] = Header(None),
     current_user: Optional[User] = Depends(get_optional_user),
@@ -197,6 +207,15 @@ async def reprobe_monitored_endpoint(
     db.add(ep)
     await db.commit()
     await db.refresh(ep)
+    if current_user and ep.status in {"broken", "warning"}:
+        background_tasks.add_task(
+            send_immediate_endpoint_alert,
+            current_user.email,
+            ep.name,
+            ep.url,
+            ep.status,
+            ep.last_diff_summary or ep.last_error or "Issue detected",
+        )
     return ep
 
 
