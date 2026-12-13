@@ -12,6 +12,8 @@ from config import settings
 from models.user import User
 from models.stack_profile import StackProfile, WatchedAPI
 from models.change_event import ChangeEvent
+from models.monitored_endpoint import MonitoredEndpoint
+from services.mailer import send_email, send_monthly_checkin_email
 
 def build_digest_email(user_email: str, changes: List[ChangeEvent]) -> str:
     """
@@ -120,6 +122,9 @@ async def _async_send_daily_digests():
         users = res_users.scalars().all()
 
         for user in users:
+            if not getattr(user, "email_digest_enabled", True):
+                continue
+
             # Get all watched api_ids across all stack profiles for this user
             stmt_watched = (
                 select(WatchedAPI.api_id)
