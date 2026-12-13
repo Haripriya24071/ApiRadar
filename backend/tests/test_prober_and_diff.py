@@ -14,6 +14,7 @@ from services.endpoint_prober import (  # noqa: E402
     mask_api_key,
 )
 from diff.openapi_differ import _humanize_diff, classify_diff  # noqa: E402
+from services.mailer import build_monthly_checkin_html  # noqa: E402
 
 
 class TestProberAndDiffer(unittest.TestCase):
@@ -41,6 +42,15 @@ class TestProberAndDiffer(unittest.TestCase):
         self.assertIn("/v1/charges", title)
         self.assertNotIn("dictionary_item_removed", title)
         self.assertIn("Removed", summary)
+
+    def test_monthly_checkin_html_contains_providers_and_endpoints(self):
+        html = build_monthly_checkin_html(
+            ["Stripe", "OpenAI"],
+            [{"name": "Payments Health", "status": "healthy", "summary": "HTTP 200"}],
+        )
+        self.assertIn("Stripe, OpenAI", html)
+        self.assertIn("Payments Health", html)
+        self.assertIn("MONTHLY API CHECK-IN", html)
 
 
 if __name__ == "__main__":
