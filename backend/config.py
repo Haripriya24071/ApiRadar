@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     GITHUB_TOKEN: str = ""
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = ""
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     GITHUB_CLIENT_ID: str = ""
