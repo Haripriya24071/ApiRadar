@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
@@ -16,6 +16,7 @@ from services.endpoint_prober import (
     mask_api_key,
     probe_endpoint,
 )
+from services.mailer import send_immediate_endpoint_alert
 
 router = APIRouter(prefix="/endpoints", tags=["endpoints"])
 
@@ -103,6 +104,7 @@ async def list_monitored_endpoints(
 @router.post("", response_model=EndpointResponse, status_code=status.HTTP_201_CREATED)
 async def create_monitored_endpoint(
     req: EndpointCreateRequest,
+    background_tasks: BackgroundTasks,
     guest_id: Optional[str] = Query(None),
     x_guest_id: Optional[str] = Header(None),
     current_user: Optional[User] = Depends(get_optional_user),
