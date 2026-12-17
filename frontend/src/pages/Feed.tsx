@@ -32,6 +32,19 @@ function SeverityBadge({ severity }: { severity: string }) {
   )
 }
 
+function cleanChangelogText(text?: string | null): string {
+  if (!text) return ''
+  let cleaned = text
+    .replace(/Did this page help you\?\s*Yes\s*No/gi, '')
+    .replace(/What[’']s Next[\s\S]*$/i, '')
+    .trim()
+  const marker = cleaned.search(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\b|\b(Deprecated|Removed|Breaking|Added|Changed|Updated\s+\d{4})/i)
+  if (marker > 40) {
+    cleaned = cleaned.slice(marker).trim()
+  }
+  return cleaned.length > 360 ? `${cleaned.slice(0, 357).trim()}...` : cleaned
+}
+
 export default function Feed() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -205,7 +218,7 @@ export default function Feed() {
                     <h2 className="text-base font-semibold text-[#111111] leading-snug">{item.title}</h2>
                     {item.what_changed && (
                       <p className={`text-sm text-gray-600 leading-relaxed ${isExpanded ? '' : 'line-clamp-2'}`}>
-                        {item.what_changed}
+                        {cleanChangelogText(item.what_changed)}
                       </p>
                     )}
                   </div>
