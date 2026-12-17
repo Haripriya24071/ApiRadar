@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🛰️ ApiRadar
+# 🛰️ ApiRadar 
 
 ### Pre-Emptive API Breaking-Change & Deprecation Intelligence Platform
 
-**Don't find out your API broke in production. Find out before it does.**
+**Don't find out your API broke in production. Find out before it does. Go Try It Now.**
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
