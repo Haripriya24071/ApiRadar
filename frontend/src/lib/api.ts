@@ -98,6 +98,8 @@ export const apisAPI = {
     api.get('/api/apis/search', { params: { q } }).then((res) => res.data),
   getBySlug: (slug: string): Promise<APIDetailResponse> =>
     api.get(`/api/apis/${slug}`).then((res) => res.data),
+  refresh: (slug: string): Promise<{ status: string; slug: string; result: unknown }> =>
+    api.post(`/api/apis/${slug}/refresh`).then((res) => res.data),
 }
 
 export function getGuestSessionId(): string {
