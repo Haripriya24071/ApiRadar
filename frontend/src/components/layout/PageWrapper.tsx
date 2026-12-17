@@ -6,6 +6,7 @@ import { notificationsAPI, getErrorMessage } from '../../lib/api'
 import { useAuth } from '../../hooks/useAuth'
 import { useThemeStore } from '../../store/themeStore'
 import { useChanges } from '../../hooks/useChanges'
+import { useStack } from '../../hooks/useStack'
 import BrandMark from '../ui/BrandMark'
 import UserMenu from '../ui/UserMenu'
 
@@ -25,9 +26,15 @@ export default function PageWrapper({ children }: PageWrapperProps) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { theme, toggleTheme } = useThemeStore()
+  const { stacks } = useStack()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
-  const { criticalChanges } = useChanges()
+  const watchedSlugs = ((stacks.data || [])[0]?.watched_apis || [])
+    .map((w) => w.api?.slug)
+    .filter(Boolean)
+  const { criticalChanges } = useChanges(
+    watchedSlugs.length > 0 ? { api_slugs: watchedSlugs.join(',') } : undefined
+  )
 
   const notifQuery = useQuery({
     queryKey: ['notifications'],
@@ -36,7 +43,7 @@ export default function PageWrapper({ children }: PageWrapperProps) {
     staleTime: 60_000,
   })
 
-  const criticalCount = criticalChanges.data?.length || 0
+  const criticalCount = watchedSlugs.length > 0 ? (criticalChanges.data?.length || 0) : 0
   const unreadCount = notifQuery.data?.unreadCount || 0
 
   return (
