@@ -90,9 +90,10 @@ export default function BrowseAPIs() {
 
   const formatTimeAgo = (dateStr?: string | null) => {
     if (!dateStr) return 'Not checked yet'
-    const date = new Date(dateStr)
+    const normalized = /(?:Z|[+-]\d{2}:\d{2})$/.test(dateStr) ? dateStr : `${dateStr}Z`
+    const date = new Date(normalized)
     if (isNaN(date.getTime())) return 'Recent'
-    const diffMins = Math.floor((Date.now() - date.getTime()) / 60000)
+    const diffMins = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000))
     if (diffMins < 1) return 'Just now'
     if (diffMins < 60) return `${diffMins}m ago`
     const diffHours = Math.floor(diffMins / 60)
