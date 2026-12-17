@@ -1,18 +1,44 @@
 import React, { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, ExternalLink, Plus } from 'lucide-react'
+import { ArrowLeft, Check, Plus, RefreshCw } from 'lucide-react'
+import { useQueryClient, useMutation } from '@tanstack/react-query'
 import { apisAPI, changesAPI, getErrorMessage } from '../lib/api'
 import { useStack } from '../hooks/useStack'
 import { useToast } from '../store/toastStore'
 import { APIDetailResponse, ChangeEventResponse } from '../types'
 
+function cleanChangelogText(text?: string | null): string {
+  if (!text) return ''
+  let cleaned = text
+    .replace(/Did this page help you\?\s*Yes\s*No/gi, '')
+    .replace(/What[’']s Next[\s\S]*$/i, '')
+    .trim()
+  // Strip scraped navigation header boilerplate before actual dated/breaking entries
+  const marker = cleaned.search(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\b|\b(Deprecated|Removed|Breaking|Added|Changed|Updated\s+\d{4})/i)
+  if (marker > 40) {
+    cleaned = cleaned.slice(marker).trim()
+  }
+  return cleaned.length > 360 ? `${cleaned.slice(0, 357).trim()}...` : cleaned
+}
+
 export default function APIDetail() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { stacks, watchAPI, unwatchAPI, createStack } = useStack()
   const toast = useToast()
   const [activeSeverity, setActiveSeverity] = useState<string | null>(null)
+
+  const refreshMutation = useMutation({
+    mutationFn: () => apisAPI.refresh(slug || ''),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['api-detail', slug] })
+      queryClient.invalidateQueries({ queryKey: ['api-changes', slug] })
+      toast.success('Fetched latest live data for this API')
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  })
 
   const apiQuery = useQuery<APIDetailResponse>({
     queryKey: ['api-detail', slug],
@@ -92,34 +118,27 @@ export default function APIDetail() {
           <span className="text-xs font-mono uppercase text-gray-500">{apiDetail.category || 'API'}</span>
           <h1 className="text-3xl font-bold text-[#111111] mt-1">{apiDetail.name}</h1>
           <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-gray-600">
-            {apiDetail.changelog_url && (
-              <a
-                href={apiDetail.changelog_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-[#111111]"
-              >
-                Changelog <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
             {apiDetail.github_repo && (
-              <span className="font-mono">GitHub: {apiDetail.github_repo}</span>
+              <span className="font-mono">SDK: {apiDetail.github_repo}</span>
             )}
-            {apiDetail.openapi_spec_url && (
-              <a
-                href={apiDetail.openapi_spec_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-[#111111]"
-              >
-                OpenAPI Spec <ExternalLink className="w-3 h-3" />
-              </a>
+            {apiDetail.last_scraped_at && (
+              <span>Last synced {new Date(apiDetail.last_scraped_at).toLocaleString()}</span>
             )}
           </div>
         </div>
 
-        <button
-          onClick={handleToggleWatch}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => refreshMutation.mutate()}
+            disabled={refreshMutation.isPending}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-gray-200 text-xs font-medium text-gray-800 hover:border-gray-300 transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshMutation.isPending ? 'animate-spin' : ''}`} />
+            {refreshMutation.isPending ? 'Syncing...' : 'Refresh Live Data'}
+          </button>
+
+          <button
+            onClick={handleToggleWatch}
           className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-medium transition shrink-0 ${
             isWatched
               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -135,7 +154,8 @@ export default function APIDetail() {
               <Plus className="w-3.5 h-3.5" /> Watch API
             </>
           )}
-        </button>
+          </button>
+        </div>
       </div>
 
       {/* Filter */}
@@ -186,10 +206,10 @@ export default function APIDetail() {
                 <span className="text-gray-500">{new Date(c.published_at || c.created_at).toLocaleDateString()}</span>
               </div>
               <h3 className="text-base font-semibold text-[#111111]">{c.title}</h3>
-              {c.what_changed && <p className="text-sm text-gray-600">{c.what_changed}</p>}
-              {c.migration_summary && (
+              {c.what_changed && <p className="text-sm text-gray-600">{cleanChangelogText(c.what_changed)}</p>}
+              {c.migration_summary && !c.migration_summary.toLowerCase().includes("official changelog") && (
                 <p className="text-xs text-gray-700 bg-gray-50 rounded-xl p-3 mt-2">
-                  <strong>Migration:</strong> {c.migration_summary}
+                  <strong>Action:</strong> {c.migration_summary}
                 </p>
               )}
             </div>
