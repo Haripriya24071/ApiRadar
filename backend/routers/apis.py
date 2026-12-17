@@ -12,6 +12,7 @@ from database import get_db
 from models.api_catalog import APICatalog
 from models.change_event import ChangeEvent
 from routers.changes import ChangeEventResponse
+from tasks.scraper_tasks import _async_scrape_single_api
 
 router = APIRouter(prefix="/apis", tags=["apis"])
 
@@ -104,3 +105,15 @@ async def get_api_by_slug(slug: str, db: AsyncSession = Depends(get_db)):
     detail = APIDetailResponse.model_validate(api)
     detail.recent_changes = [ChangeEventResponse.model_validate(c) for c in recent_changes]
     return detail
+
+
+@router.post("/{slug}/refresh")
+async def refresh_api_live_data(slug: str, db: AsyncSession = Depends(get_db)):
+    stmt = select(APICatalog).where(APICatalog.slug == slug)
+    res = await db.execute(stmt)
+    api = res.scalar_one_or_none()
+    if not api:
+        raise HTTPException(status_code=404, detail="API not found in catalog")
+
+    result = await _async_scrape_single_api(slug)
+    return {"status": "ok", "slug": slug, "result": result}
