@@ -3,13 +3,20 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { AlertTriangle, X, ArrowRight } from 'lucide-react'
 import PageWrapper from '../components/layout/PageWrapper'
 import { useChanges } from '../hooks/useChanges'
+import { useStack } from '../hooks/useStack'
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { criticalChanges } = useChanges()
+  const { stacks } = useStack()
+  const watchedSlugs = ((stacks.data || [])[0]?.watched_apis || [])
+    .map((w) => w.api?.slug)
+    .filter(Boolean)
+  const { criticalChanges } = useChanges(
+    watchedSlugs.length > 0 ? { api_slugs: watchedSlugs.join(',') } : undefined
+  )
   const [dismissedBanner, setDismissedBanner] = useState(false)
 
-  const criticalItems = criticalChanges.data || []
+  const criticalItems = watchedSlugs.length > 0 ? (criticalChanges.data || []) : []
   const count = criticalItems.length
   const affectedApis = Array.from(
     new Set(criticalItems.map((item: any) => item.api?.name || 'API').filter(Boolean))
