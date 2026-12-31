@@ -12,6 +12,7 @@ from database import SessionLocal
 from sqlalchemy import select
 from models.change_event import ChangeEvent
 from routers import auth, stacks, changes, apis, notifications, forecasts, endpoints, github_app
+from services.github_app import scan_all_installations
 from dependencies import require_admin_key
 from tasks.scraper_tasks import (
     run_all_scrapers,
@@ -153,6 +154,7 @@ async def _run_inline_scheduler():
                 _async_run_all_rss_scrapers,
                 _async_run_all_github_scrapers,
                 _async_run_all_changelog_pages,
+                scan_all_installations,
             ):
                 try:
                     results.append(await scraper())

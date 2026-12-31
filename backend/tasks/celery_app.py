@@ -10,6 +10,7 @@ celery_app = Celery(
         "tasks.scraper_tasks",
         "tasks.diff_tasks",
         "tasks.email_tasks",
+        "tasks.github_tasks",
     ]
 )
 
@@ -26,6 +27,10 @@ celery_app.conf.update(
         },
         "diff-openapi-daily": {
             "task": "tasks.diff_tasks.run_all_openapi_diffs",
+            "schedule": 86400.0,
+        },
+        "scan-github-repos-daily": {
+            "task": "tasks.github_tasks.scan_repos",
             "schedule": 86400.0,
         },
         "send-digest-daily": {
