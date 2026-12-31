@@ -11,9 +11,6 @@ from dependencies import get_optional_user
 from models.user import User
 from models.monitored_endpoint import MonitoredEndpoint
 from services.endpoint_prober import (
-    encode_api_key,
-    decode_api_key,
-    mask_api_key,
     probe_endpoint,
 )
 from services.mailer import send_immediate_endpoint_alert
@@ -24,9 +21,6 @@ router = APIRouter(prefix="/endpoints", tags=["endpoints"])
 class EndpointProbePreviewRequest(BaseModel):
     url: str = Field(..., min_length=8, max_length=1024)
     method: str = "GET"
-    auth_header_name: str = "Authorization"
-    auth_prefix: str = "Bearer"
-    api_key: Optional[str] = None
 
 
 class EndpointCreateRequest(EndpointProbePreviewRequest):
@@ -38,9 +32,6 @@ class EndpointResponse(BaseModel):
     name: str
     url: str
     method: str
-    auth_header_name: str
-    auth_prefix: str
-    api_key_masked: Optional[str] = None
     status: str
     last_status_code: Optional[int] = None
     last_latency_ms: Optional[int] = None
@@ -72,13 +63,9 @@ async def preview_endpoint_probe(req: EndpointProbePreviewRequest):
     result = await probe_endpoint(
         url=url,
         method=req.method,
-        auth_header_name=req.auth_header_name,
-        auth_prefix=req.auth_prefix,
-        raw_api_key=req.api_key,
     )
     return {
         **result,
-        "api_key_masked": mask_api_key(req.api_key),
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -118,9 +105,6 @@ async def create_monitored_endpoint(
     probe = await probe_endpoint(
         url=url,
         method=req.method,
-        auth_header_name=req.auth_header_name,
-        auth_prefix=req.auth_prefix,
-        raw_api_key=req.api_key,
     )
 
     ep = MonitoredEndpoint(
@@ -129,10 +113,6 @@ async def create_monitored_endpoint(
         name=req.name.strip(),
         url=url,
         method=req.method.upper(),
-        auth_header_name=req.auth_header_name.strip() or "Authorization",
-        auth_prefix=req.auth_prefix.strip(),
-        api_key_encrypted=encode_api_key(req.api_key),
-        api_key_masked=mask_api_key(req.api_key),
         status=probe["status"],
         last_status_code=probe["status_code"],
         last_latency_ms=probe["latency_ms"],
@@ -180,13 +160,9 @@ async def reprobe_monitored_endpoint(
     if not current_user and (not gid or ep.guest_session_id != gid):
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    raw_key = decode_api_key(ep.api_key_encrypted)
     probe = await probe_endpoint(
         url=ep.url,
         method=ep.method,
-        auth_header_name=ep.auth_header_name,
-        auth_prefix=ep.auth_prefix,
-        raw_api_key=raw_key,
         previous_schema=ep.schema_fingerprint,
         previous_status_code=ep.last_status_code,
     )

@@ -7,25 +7,14 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from services.endpoint_prober import (  # noqa: E402
-    decode_api_key,
     diff_schemas,
-    encode_api_key,
     extract_json_schema,
-    mask_api_key,
 )
 from diff.openapi_differ import _humanize_diff, classify_diff  # noqa: E402
 from services.mailer import build_monthly_checkin_html  # noqa: E402
 
 
 class TestProberAndDiffer(unittest.TestCase):
-    def test_api_key_roundtrip_and_masking(self):
-        raw = "sk-live-abcdef123456"
-        encoded = encode_api_key(raw)
-        self.assertIsNotNone(encoded)
-        self.assertNotEqual(encoded, raw)
-        self.assertEqual(decode_api_key(encoded), raw)
-        self.assertEqual(mask_api_key(raw), "sk-l••••3456")
-
     def test_json_schema_extraction_and_breaking_diff(self):
         prev = extract_json_schema({"id": "123", "amount": 500, "meta": {"ok": True}})
         curr = extract_json_schema({"id": 123, "meta": {"ok": True}})

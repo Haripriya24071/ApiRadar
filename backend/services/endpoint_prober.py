@@ -1,14 +1,11 @@
 import asyncio
 import ipaddress
-import base64
-import hashlib
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
-from config import settings
 
 
 async def _block_private(request: httpx.Request) -> None:
@@ -19,39 +16,6 @@ async def _block_private(request: httpx.Request) -> None:
     if not all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos):
         raise ValueError("Private or internal addresses are not allowed")
 
-
-def _xor_key() -> bytes:
-    return hashlib.sha256(settings.SECRET_KEY.encode("utf-8")).digest()
-
-
-def encode_api_key(raw_key: Optional[str]) -> Optional[str]:
-    if not raw_key or not raw_key.strip():
-        return None
-    data = raw_key.strip().encode("utf-8")
-    key = _xor_key()
-    xored = bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
-    return base64.urlsafe_b64encode(xored).decode("ascii")
-
-
-def decode_api_key(encoded: Optional[str]) -> Optional[str]:
-    if not encoded:
-        return None
-    try:
-        data = base64.urlsafe_b64decode(encoded.encode("ascii"))
-        key = _xor_key()
-        raw = bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
-        return raw.decode("utf-8")
-    except Exception:
-        return None
-
-
-def mask_api_key(raw_key: Optional[str]) -> Optional[str]:
-    if not raw_key or not raw_key.strip():
-        return None
-    s = raw_key.strip()
-    if len(s) <= 8:
-        return "•" * len(s)
-    return f"{s[:4]}••••{s[-4:]}"
 
 
 def extract_json_schema(payload: Any, prefix: str = "", depth: int = 0) -> Dict[str, str]:
@@ -127,17 +91,10 @@ def parse_sunset_days(sunset_val: Optional[str]) -> Optional[int]:
 async def probe_endpoint(
     url: str,
     method: str = "GET",
-    auth_header_name: str = "Authorization",
-    auth_prefix: str = "Bearer",
-    raw_api_key: Optional[str] = None,
     previous_schema: Optional[Dict[str, str]] = None,
     previous_status_code: Optional[int] = None,
 ) -> Dict[str, Any]:
     headers: Dict[str, str] = {"Accept": "application/json", "User-Agent": "ApiRadar-Probe/1.0"}
-    if raw_api_key and raw_api_key.strip():
-        key_val = raw_api_key.strip()
-        header_val = f"{auth_prefix.strip()} {key_val}".strip() if auth_prefix.strip() else key_val
-        headers[auth_header_name.strip() or "Authorization"] = header_val
 
     started = time.perf_counter()
     try:
@@ -187,7 +144,7 @@ async def probe_endpoint(
 
     if resp.status_code in {401, 403}:
         status = "broken"
-        notes.append(f"Auth rejected ({resp.status_code}) — check your API key or permissions")
+        notes.append(f"Auth rejected ({resp.status_code}) — this endpoint needs sign-in")
     elif resp.status_code == 429:
         status = "warning"
         notes.append("Rate limit exceeded (429 Too Many Requests)")

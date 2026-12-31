@@ -113,14 +113,12 @@ class TestBackendAPI(unittest.IsolatedAsyncioTestCase):
                     "name": "Test Health Endpoint",
                     "url": "https://api.example.com/health",
                     "method": "GET",
-                    "api_key": "sk-secret-key-9999",
                 },
             )
             self.assertEqual(created.status_code, 201)
             ep = created.json()
             self.assertEqual(ep["status"], "healthy")
-            self.assertEqual(ep["api_key_masked"], "sk-s••••9999")
-            self.assertNotIn("sk-secret-key-9999", str(ep))
+            self.assertNotIn("api_key_masked", ep)
 
             listed = await self.client.get("/api/endpoints", headers=headers)
             self.assertEqual(listed.status_code, 200)
