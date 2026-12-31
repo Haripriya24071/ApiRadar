@@ -1,3 +1,5 @@
+import asyncio
+import ipaddress
 import base64
 import hashlib
 import time
@@ -7,6 +9,15 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from config import settings
+
+
+async def _block_private(request: httpx.Request) -> None:
+    """Runs on every request, redirects included, so users cannot reach internal services."""
+    # shortcut: DNS can change between this check and the connection; add egress firewall rules
+    host = request.url.host
+    infos = await asyncio.get_running_loop().getaddrinfo(host, None)
+    if not all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos):
+        raise ValueError("Private or internal addresses are not allowed")
 
 
 def _xor_key() -> bytes:
@@ -130,7 +141,7 @@ async def probe_endpoint(
 
     started = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True, event_hooks={"request": [_block_private]}) as client:
             resp = await client.request(method.upper(), url, headers=headers)
         latency_ms = int((time.perf_counter() - started) * 1000)
     except Exception as exc:
