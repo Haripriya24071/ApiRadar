@@ -137,3 +137,12 @@ export interface ParsedAPIMatch {
   sdk_version?: string
   already_watching: boolean
 }
+
+export interface RepoHit {
+  api: string
+  title: string
+  term: string
+  file: string
+  line: number
+  days_left: number | null
+}

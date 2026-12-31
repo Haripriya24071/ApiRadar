@@ -9,6 +9,7 @@ import {
   PaginatedChangesResponse,
   Notification,
   ParsedAPIMatch,
+  RepoHit,
 } from '../types'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
@@ -54,6 +55,8 @@ export const authAPI = {
 }
 
 export const stacksAPI = {
+  scanRepo: (repoUrl: string): Promise<RepoHit[]> =>
+    api.post('/api/stacks/scan-repo', { repo_url: repoUrl }).then((res) => res.data),
   list: (): Promise<StackProfile[]> => api.get('/api/stacks').then((res) => res.data),
   create: (name: string): Promise<StackProfile> =>
     api.post('/api/stacks', { name }).then((res) => res.data),
