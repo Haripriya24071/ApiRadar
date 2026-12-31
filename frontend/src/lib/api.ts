@@ -119,9 +119,6 @@ export const endpointsAPI = {
   probePreview: (data: {
     url: string
     method?: string
-    auth_header_name?: string
-    auth_prefix?: string
-    api_key?: string
   }) => api.post('/api/endpoints/probe-preview', data).then((res) => res.data),
   list: () =>
     api
@@ -131,9 +128,6 @@ export const endpointsAPI = {
     name: string
     url: string
     method?: string
-    auth_header_name?: string
-    auth_prefix?: string
-    api_key?: string
   }) =>
     api
       .post('/api/endpoints', data, { headers: { 'X-Guest-Id': getGuestSessionId() } })

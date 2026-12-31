@@ -11,9 +11,6 @@ export interface MonitoredEndpoint {
   name: string
   url: string
   method: string
-  auth_header_name: string
-  auth_prefix: string
-  api_key_masked?: string | null
   status: 'healthy' | 'warning' | 'broken' | 'pending' | string
   last_status_code?: number | null
   last_latency_ms?: number | null
@@ -44,7 +41,6 @@ export interface EndpointProbeResult {
   diff_summary?: string | null
   breaking_changes: string[]
   non_breaking_changes: string[]
-  api_key_masked?: string | null
   checked_at: string
 }
 
