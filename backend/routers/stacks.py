@@ -12,6 +12,8 @@ from models.user import User
 from models.stack_profile import StackProfile, WatchedAPI
 from models.api_catalog import APICatalog
 from dependencies import get_current_user
+from models.change_event import ChangeEvent
+from services.repo_scanner import download_repo, find_terms
 from services.package_parser import parse_package_json, parse_requirements_txt, match_apis_to_catalog
 
 router = APIRouter(prefix="/stacks", tags=["stacks"])
@@ -232,3 +234,37 @@ async def parse_package(
             )
         )
     return response
+
+class ScanRepoRequest(BaseModel):
+    repo_url: str
+
+@router.post("/scan-repo")
+async def scan_repo(
+    req: ScanRepoRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    try:
+        archive = await download_repo(req.repo_url)
+        changes = (await db.execute(
+            select(ChangeEvent).options(selectinload(ChangeEvent.api))
+        )).scalars().all()
+        terms = {t for c in changes for t in (c.affected_endpoints or [])}
+        hits = find_terms(archive, terms)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    today = datetime.utcnow().date()
+    return [
+        {
+            "api": c.api.name,
+            "title": c.title,
+            "term": term,
+            "file": path,
+            "line": line,
+            "days_left": (c.deadline_date - today).days if c.deadline_date else None,
+        }
+        for c in changes
+        for term in (c.affected_endpoints or [])
+        for path, line in hits.get(term, [])
+    ]
