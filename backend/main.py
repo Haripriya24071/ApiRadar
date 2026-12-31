@@ -9,7 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 from database import init_db
 from database import SessionLocal
-from sqlalchemy import select
+from sqlalchemy import select, update
+from models.monitored_endpoint import MonitoredEndpoint
 from models.change_event import ChangeEvent
 from routers import auth, stacks, changes, apis, notifications, forecasts, endpoints, github_app
 from services.github_app import scan_all_installations
@@ -93,6 +94,7 @@ app.include_router(github_app.router, prefix="/api")
 async def startup_event():
     await init_db()
     await seed_catalog(skip_scrape=True)
+    await _erase_stored_api_keys()
     await _normalize_existing_change_events()
     app.state.scheduler_task = None
     app.state.scheduler_status = {
@@ -104,6 +106,11 @@ async def startup_event():
     if settings.INLINE_MONITORING_ENABLED:
         app.state.scheduler_task = asyncio.create_task(_run_inline_scheduler())
     logger.info("ApiRadar backend started successfully")
+
+async def _erase_stored_api_keys():
+    async with SessionLocal() as db:
+        await db.execute(update(MonitoredEndpoint).values(api_key_encrypted=None, api_key_masked=None))
+        await db.commit()
 
 async def _normalize_existing_change_events():
     """Clean legacy scrape payloads and recheck auto-classified source severity."""
