@@ -19,6 +19,7 @@ import { useStack } from '../hooks/useStack'
 import { useToast } from '../store/toastStore'
 import { useAuthStore } from '../store/authStore'
 import { endpointsAPI, getErrorMessage } from '../lib/api'
+import RepoScanner from '../components/stack/RepoScanner'
 import { parseDependencyFile } from '../lib/packageParser'
 import { EndpointProbeResult, MonitoredEndpoint } from '../types'
 
@@ -247,6 +248,10 @@ export default function MyStack() {
           <Plus className="w-3.5 h-3.5" /> Browse Providers
         </button>
       </div>
+
+      {/* Scan a public repo, no API keys needed */}
+      <RepoScanner />
+
 
       {/* Step 1: Live Endpoint & API Key Probe */}
       <section className="bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-5">
