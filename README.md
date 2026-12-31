@@ -58,11 +58,15 @@ Provider publishes:   "legacy endpoint deprecated, migrate to the new API"
 | 📚 | **Stack-Aware Monitoring** | Create stack profiles of the APIs you depend on and see only the changes relevant to you |
 | 🔔 | **Personalized Notifications** | Matches every detected change against user stacks and creates targeted in-app notifications |
 | 📧 | **Daily Email Digest** | Aggregated HTML digest delivered via Resend at 8:00 AM UTC |
+| 🔎 | **Repo Scan** | Paste a public GitHub repo URL to see the files and lines that use affected endpoints. No API keys |
+| 🐙 | **GitHub App Alerts** | Opens an issue in your repo when an announced, dated change matches your code |
 | 🖥️ | **Developer Dashboard** | Browse, filter, search, and resolve change events in one place |
 
 ---
 
 ## 🌐 Supported APIs
+
+The catalog has 14 providers. Core ones:
 
 | Provider | What's Monitored |
 |---|---|
@@ -260,6 +264,10 @@ when an account is used from a browser that has not signed into that account bef
 The browser identifier is stored in an HttpOnly cookie; ApiRadar stores only its
 keyed hash. Email alerts are skipped until both Resend settings are configured.
 
+### GitHub App setup
+
+Create a GitHub App with Contents (read) and Issues (read and write), subscribe to Push, set the webhook to `https://YOUR-BACKEND/api/github/webhook`, then set `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_WEBHOOK_SECRET`.
+
 ### 90-day forecast
 
 The dashboard estimates the chance of at least one warning or breaking-change signal
@@ -319,8 +327,9 @@ ApiRadar/
 
 - [ ] More providers (AWS, Google Cloud, Slack, and others)
 - [ ] Slack and webhook notifications
-- [ ] Auto-build a stack profile from `package.json` / `requirements.txt`
-- [ ] Test suite + CI/CD pipeline
+- [x] Build a stack profile from `package.json` / `requirements.txt`
+- [x] Test suite + CI pipeline
+- [ ] Match SDK method calls, not only endpoint strings
 
 ---
 
