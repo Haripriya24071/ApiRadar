@@ -28,8 +28,8 @@ const STEPS = [
   {
     num: '01',
     icon: KeyRound,
-    title: 'Connect an endpoint or API key',
-    desc: 'Paste any REST URL with an optional Bearer or API key, or pick from 14+ tracked providers like Stripe, OpenAI, GitHub, and Twilio.',
+    title: 'Connect your repo',
+    desc: 'Paste a public GitHub repo URL or install the GitHub App. No API keys. Pick from 14+ tracked providers like Stripe, OpenAI, GitHub, and Twilio.',
     tag: '30 SECONDS SETUP',
   },
   {
@@ -42,8 +42,8 @@ const STEPS = [
   {
     num: '03',
     icon: CalendarClock,
-    title: '3-month outlook & alerts',
-    desc: 'See upcoming retirements, quota burn, and historical breaking-change risk 90 days before production breaks.',
+    title: 'Upcoming changes & alerts',
+    desc: 'See announced retirements with their dates, and which lines of your code they affect.',
     tag: 'PRE-EMPTIVE',
   },
 ]
@@ -61,8 +61,8 @@ const ARCHITECTURE = [
   },
   {
     icon: ShieldAlert,
-    title: 'RFC 8594 & Schema Probe',
-    detail: 'Encrypted API-key probing extracts Sunset headers, rate-limit quotas, and JSON field fingerprints.',
+    title: 'Repo Scan & GitHub Alerts',
+    detail: 'Finds affected endpoints in your code and opens a GitHub issue before an announced deadline.',
   },
   {
     icon: Database,
@@ -222,7 +222,7 @@ export default function Landing() {
 
           <div className="md:col-span-5 space-y-5">
             <p className="text-[14px] leading-relaxed text-[#52525B]">
-              Don’t find out your API broke in production. Connect any endpoint URL and API key to detect breaking schema changes, Sunset headers, and 3-month usage risks before they hit your users.
+              Don’t find out your API broke in production. Connect your GitHub repo and know which lines of your code an announced API change will break. No API keys needed.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -515,7 +515,7 @@ export default function Landing() {
               Instead of digging through scattered changelogs, ApiRadar continuously watches your live endpoints, rate-limit headers, and OpenAPI specs.
             </p>
             <p>
-              When a field disappears, an auth key starts failing, or a provider sets a Sunset header, you know months in advance.
+              When a field disappears, an endpoint starts failing, or a provider sets a Sunset header, you know early.
             </p>
           </div>
           <div className="md:col-span-6 flex justify-center md:justify-end [perspective:900px]">
@@ -566,7 +566,7 @@ export default function Landing() {
             </div>
             <h2 className="text-3xl font-bold tracking-tight">Three synchronized intelligence layers.</h2>
             <p className="text-[13px] leading-relaxed text-[#52525B]">
-              Every watched API is inspected across live endpoint &amp; key health, structural OpenAPI/JSON schema diffs, and 90-day deprecation forecasting.
+              Every watched API is inspected across live endpoint health, structural OpenAPI/JSON schema diffs, and 90-day deprecation forecasting.
             </p>
             <button
               onClick={() => navigate('/dashboard/forecast')}
@@ -598,7 +598,7 @@ export default function Landing() {
                 className="w-72 sm:w-96 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#E11D48] text-white px-6 py-4 shadow-lg transition-transform duration-300 hover:scale-[1.04]"
               >
                 <div className="text-[10px] font-mono uppercase opacity-80">Layer 01 // Probe</div>
-                <div className="text-sm font-semibold mt-0.5">API Key, Status &amp; Rate-Limit Check</div>
+                <div className="text-sm font-semibold mt-0.5">Status &amp; Rate-Limit Check</div>
               </div>
               <div className="w-72 sm:w-96 rounded-2xl bg-gradient-to-r from-[#635BFF] to-[#7C3AED] text-white px-6 py-4 shadow-lg transition-transform duration-300 hover:scale-[1.04]">
                 <div className="text-[10px] font-mono uppercase opacity-80">Layer 02 // Diff Engine</div>
