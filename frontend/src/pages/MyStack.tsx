@@ -2,13 +2,12 @@ import React, { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Activity,
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
-  KeyRound,
+  Activity,
   Plus,
   RefreshCw,
   Trash2,
@@ -62,13 +61,10 @@ export default function MyStack() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { stacks, createStack, watchAPI, unwatchAPI, parsePackage } = useStack()
 
-  // Live Endpoint & API Key Probe state
+  // Live endpoint check state
   const [epName, setEpName] = useState('')
   const [epUrl, setEpUrl] = useState('')
   const [epMethod, setEpMethod] = useState('GET')
-  const [epKey, setEpKey] = useState('')
-  const [epHeader, setEpHeader] = useState('Authorization')
-  const [epPrefix, setEpPrefix] = useState('Bearer')
   const [previewResult, setPreviewResult] = useState<EndpointProbeResult | null>(null)
   const [isProbing, setIsProbing] = useState(false)
 
@@ -89,7 +85,6 @@ export default function MyStack() {
       toast.success('Endpoint saved and added to your watchlist')
       setEpName('')
       setEpUrl('')
-      setEpKey('')
       setPreviewResult(null)
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -129,9 +124,6 @@ export default function MyStack() {
       const res = await endpointsAPI.probePreview({
         url: epUrl.trim(),
         method: epMethod,
-        auth_header_name: epHeader,
-        auth_prefix: epPrefix,
-        api_key: epKey || undefined,
       })
       setPreviewResult(res)
     } catch (err) {
@@ -158,9 +150,6 @@ export default function MyStack() {
       name: derivedName,
       url: epUrl.trim(),
       method: epMethod,
-      auth_header_name: epHeader,
-      auth_prefix: epPrefix,
-      api_key: epKey || undefined,
     })
   }
 
@@ -238,7 +227,7 @@ export default function MyStack() {
           <p className="text-xs font-mono uppercase tracking-wider text-gray-500">Watchlist &amp; Live Check</p>
           <h1 className="text-3xl font-bold text-[#111111] mt-1">Keep your APIs on watch</h1>
           <p className="text-sm text-gray-600 mt-1">
-            Test any endpoint with your API key to check live health, rate-limit usage, sunset headers, and breaking schema changes.
+            Test any public endpoint to check live health, rate-limit usage, sunset headers, and breaking schema changes.
           </p>
         </div>
         <button
@@ -253,11 +242,11 @@ export default function MyStack() {
       <RepoScanner />
 
 
-      {/* Step 1: Live Endpoint & API Key Probe */}
+      {/* Step 1: Live endpoint check */}
       <section className="bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#111111]" />
+            <Activity className="w-4 h-4 text-[#111111]" />
             <h2 className="text-base font-semibold text-[#111111]">Test &amp; Watch a Live Endpoint</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -317,41 +306,6 @@ export default function MyStack() {
               value={epUrl}
               onChange={(e) => setEpUrl(e.target.value)}
               placeholder="https://api.example.com/v1/health"
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono focus:outline-none focus:border-gray-400"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-3">
-            <label className="block text-xs font-medium text-gray-600 mb-1">Auth Header</label>
-            <input
-              type="text"
-              value={epHeader}
-              onChange={(e) => setEpHeader(e.target.value)}
-              placeholder="Authorization"
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono focus:outline-none focus:border-gray-400"
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-gray-600 mb-1">Prefix</label>
-            <input
-              type="text"
-              value={epPrefix}
-              onChange={(e) => setEpPrefix(e.target.value)}
-              placeholder="Bearer"
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono focus:outline-none focus:border-gray-400"
-            />
-          </div>
-          <div className="md:col-span-7">
-            <label className="block text-xs font-medium text-gray-600 mb-1">
-              API Key / Token <span className="text-gray-400 font-normal">(optional — masked &amp; encrypted)</span>
-            </label>
-            <input
-              type="password"
-              value={epKey}
-              onChange={(e) => setEpKey(e.target.value)}
-              placeholder="sk-... or bearer token"
               className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono focus:outline-none focus:border-gray-400"
             />
           </div>
@@ -497,12 +451,6 @@ export default function MyStack() {
                     <span>HTTP {ep.last_status_code ?? '—'}</span>
                     <span>·</span>
                     <span>{ep.last_latency_ms != null ? `${ep.last_latency_ms}ms` : '—'}</span>
-                    {ep.api_key_masked && (
-                      <>
-                        <span>·</span>
-                        <span>Key {ep.api_key_masked}</span>
-                      </>
-                    )}
                     {ep.last_checked_at && (
                       <>
                         <span>·</span>
